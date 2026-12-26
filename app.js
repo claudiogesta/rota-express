@@ -1,4 +1,5 @@
 import * as db from './db.js';
+import { ico } from './icones.js';
 import { extrair } from './parser.js';
 import { preparar, lerCodigoBarras, reconhecer } from './ocr.js';
 import { planejar, geocodificar, buscarCep, chaveEndereco, reta } from './rota.js';
@@ -43,28 +44,36 @@ function linkVarias(lista) {
   if (lista.length > 1) q.waypoints = lista.slice(0, -1).map(destino).join('|');
   return 'https://www.google.com/maps/dir/?' + new URLSearchParams(q);
 }
-const botaoNavegar = (p, texto) => `<a class="botao" target="_blank" rel="noopener" href="${esc(linkNavegar(p))}">🧭 ${texto}</a>`;
+const botaoNavegar = (p, texto) => `<a class="botao" target="_blank" rel="noopener" href="${esc(linkNavegar(p))}">${ico('navegar')} ${texto}</a>`;
 
 // ---------- telas ----------
 const telas = {};
 
 telas.inicio = () => {
   const n = s => pacotes.filter(p => p.status === s).length;
-  const total = pacotes.length, feitas = n('entregue'), tentadas = feitas + n('nao');
+  const total = pacotes.length, feitas = n('entregue'), tentadas = feitas + n('nao'), prox = pendentes()[0];
   const pct = total ? Math.round(tentadas / total * 100) : 0;
   const enderecos = new Set(pacotes.map(chaveEndereco)).size;
-  const card = (v, t, c = '') => `<div class="num ${c}"><b>${v}</b><span>${t}</span></div>`;
-  tela.innerHTML = `<h1>${cfg.nome ? 'Olá, ' + esc(cfg.nome) : 'Painel da rota'}</h1>
-  <div class="card"><b>${pct}% da rota concluída</b> <span class="muted">(${tentadas} de ${total})</span><div class="barra"><i style="width:${pct}%"></i></div></div>
-  <div class="grade">${card(total, 'Encomendas')}${card(n('pendente'), 'Pendentes', 'pendente')}${card(feitas, 'Entregues', 'entregue')}${card(n('nao'), 'Com problema', 'nao')}
-  ${card(enderecos, 'Endereços')}${card(plano ? plano.km.toFixed(1) + ' km' : '–', 'Distância estimada')}${card(plano ? Math.round(plano.min) + ' min' : '–', 'Deslocamento (sem trânsito)')}${card(plano ? plano.paradas : '–', 'Paradas')}</div>
-  ${plano?.velha ? '<div class="alerta">Houve mudanças. Toque em OTIMIZAR ROTA para recalcular.</div>' : ''}
+  const dado = (v, t) => `<div><b>${v}</b><span>${t}</span></div>`;
+  const card = (v, t, c, f) => `<a class="num ${c}" href="#pacotes" data-filtro="${f}"><b>${v}</b><span>${t}</span></a>`;
+  const acao = (href, icone, t) => `<a class="acao" href="${href}">${ico(icone)}<span>${t}</span></a>`;
+  const hora = new Date().getHours(), ola = hora < 12 ? 'Bom dia' : hora < 18 ? 'Boa tarde' : 'Boa noite';
+  tela.innerHTML = `<h1>${ola}${cfg.nome ? ', ' + esc(cfg.nome) : ''}</h1>
+  <section class="resumo">
+    <div class="topo"><div class="anel" style="--p:${pct}"><b>${pct}%</b></div>
+      <div><strong>${total ? `${tentadas} de ${total} finalizadas` : 'Nenhuma encomenda ainda'}</strong><small>${enderecos} endereço(s) cadastrado(s)</small></div></div>
+    <div class="trio">${dado(plano ? plano.km.toFixed(1) + ' km' : '–', 'distância estimada')}${dado(plano ? Math.round(plano.min) + ' min' : '–', 'sem trânsito')}${dado(plano ? plano.paradas : '–', 'paradas')}</div>
+  </section>
+  <div class="status">${card(total, 'Total', '', 'todas')}${card(n('pendente'), 'Pendentes', 'pendente', 'pendente')}${card(feitas, 'Entregues', 'entregue', 'entregue')}${card(n('nao'), 'Problemas', 'nao', 'nao')}</div>
+  ${plano?.velha ? '<div class="alerta">Houve mudanças. Toque em RECALCULAR ROTA.</div>' : ''}
   ${plano?.fonte === 'linha reta' ? '<div class="alerta">O serviço de ruas não respondeu: a rota atual foi calculada em <b>linha reta</b> (estimativa).</div>' : ''}
-  <a class="botao" href="#leitura">📷 NOVA LEITURA</a>
-  <a class="botao escuro" href="#pacotes">📦 MINHAS ENCOMENDAS</a>
-  <button id="otimizar">🧠 ${plano ? 'RECALCULAR' : 'OTIMIZAR'} ROTA</button>
-  <a class="botao" href="#entrega">🚚 INICIAR ENTREGAS</a>
-  <a class="botao claro" href="#historico">📊 HISTÓRICO</a>`;
+  ${prox ? `<section class="card proxima"><span class="rotulo">PRÓXIMA ENTREGA</span><div class="grande">${esc(endereco(prox))}</div>
+    <div class="muted">${esc([prox.nome, prox.bairro].filter(Boolean).join(' · '))}</div>
+    <div class="linha">${botaoNavegar(prox, 'NAVEGAR')}<a class="botao escuro" href="#entrega">${ico('caminhao')} INICIAR ENTREGAS</a></div></section>`
+    : `<a class="botao escuro" href="#entrega">${ico('caminhao')} INICIAR ENTREGAS</a>`}
+  <button id="otimizar">${ico('rota')} ${plano ? 'RECALCULAR' : 'OTIMIZAR'} ROTA</button>
+  <div class="acoes">${acao('#leitura', 'camera', 'NOVA LEITURA')}${acao('#pacotes', 'pacote', 'MINHAS ENCOMENDAS')}${acao('#historico', 'grafico', 'HISTÓRICO')}</div>`;
+  tela.querySelectorAll('[data-filtro]').forEach(a => a.onclick = () => { filtro = a.dataset.filtro; busca = ''; });
   $('#otimizar').onclick = otimizar;
 };
 
@@ -176,7 +185,7 @@ telas.form = id => {
 
 telas.leitura = () => {
   tela.innerHTML = `<h1>Ler etiqueta</h1>
-  <p class="muted">Enquadre só a etiqueta, reta e bem iluminada. A foto não fica guardada. Leitor versão 3.</p>
+  <p class="muted">Enquadre só a etiqueta, reta e bem iluminada. A foto não fica guardada. Leitor versão 4.</p>
   <label class="botao">📷 TIRAR FOTO<input type="file" accept="image/*" capture="environment" hidden id="camera"></label>
   <label class="botao claro">🖼️ Escolher da galeria<input type="file" accept="image/*" hidden id="galeria"></label>
   <div id="status"></div><div id="resultado"></div>`;
@@ -373,6 +382,7 @@ telas.config = () => {
 function mostrar() {
   const [nome, id] = location.hash.slice(1).split('/');
   if (mapa) { mapa.remove(); mapa = null; }
+  document.querySelectorAll('nav a').forEach(a => a.classList.toggle('ativo', a.hash === '#' + (nome || 'inicio')));
   (telas[nome] || telas.inicio)(id);
 }
 const rede = () => $('#rede').textContent = navigator.onLine ? '' : 'SEM INTERNET';

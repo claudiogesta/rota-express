@@ -176,7 +176,7 @@ telas.form = id => {
 
 telas.leitura = () => {
   tela.innerHTML = `<h1>Ler etiqueta</h1>
-  <p class="muted">Enquadre só a etiqueta, reta e bem iluminada. A foto não fica guardada.</p>
+  <p class="muted">Enquadre só a etiqueta, reta e bem iluminada. A foto não fica guardada. Leitor versão 3.</p>
   <label class="botao">📷 TIRAR FOTO<input type="file" accept="image/*" capture="environment" hidden id="camera"></label>
   <label class="botao claro">🖼️ Escolher da galeria<input type="file" accept="image/*" hidden id="galeria"></label>
   <div id="status"></div><div id="resultado"></div>`;
@@ -191,8 +191,12 @@ telas.leitura = () => {
       const andamento = p => diz(`Lendo a etiqueta… ${Math.round(p * 100)}%`);
       let { texto, confianca } = await reconhecer(canvas, andamento);
       let lido = extrair(texto, barras);
-      if (!lido.dados.rua) { // o recorte pode ter falhado: tenta a foto inteira
-        const outro = await reconhecer(await preparar(arquivo, giro, cfg.contraste, false), andamento);
+      // Sem rua nem CEP: tenta a foto inteira, sem contraste e deitada para os dois lados.
+      const tentativas = [[0, cfg.contraste, false], [0, !cfg.contraste, true], [90, cfg.contraste, true], [270, cfg.contraste, true]];
+      for (const [i, [extra, contraste, recortar]] of tentativas.entries()) {
+        if (lido.dados.rua || lido.dados.cep || !s.isConnected) break;
+        const outro = await reconhecer(await preparar(arquivo, (giro + extra) % 360, contraste, recortar),
+          p => diz(`Tentativa ${i + 2}… ${Math.round(p * 100)}%`));
         const nova = extrair(outro.texto, barras);
         if (nova.faltando.length < lido.faltando.length) ({ texto, confianca } = outro, lido = nova);
       }
@@ -211,7 +215,7 @@ telas.leitura = () => {
       }
       const nivel = confianca >= 80 && faltando.length <= 1 ? ['entregue', 'BOA'] : confianca >= 55 ? ['', 'MÉDIA'] : ['nao', 'BAIXA'];
       diz(`<img class="previa" src="${canvas.toDataURL('image/jpeg', .7)}" alt="foto lida">Confiança: <span class="etiqueta ${nivel[0]}">${nivel[1]} ${confianca}%</span>
-        ${achouSecao ? '' : '<p class="alerta">Não achei o título DESTINATÁRIO. Confira se os dados não são do remetente.</p>'}
+        ${achouSecao || dados.rua || dados.cep ? '' : '<p class="alerta">Não achei o título DESTINATÁRIO. Confira se os dados não são do remetente.</p>'}
         <p class="muted">Confira todos os campos. Os vermelhos não foram lidos ou precisam de conferência.</p><button class="claro" id="girar">🔄 Girar e ler de novo</button>
         <details><summary>Ver texto lido</summary><pre style="white-space:pre-wrap">${esc(texto)}</pre></details>`);
       $('#girar').onclick = () => { giro = (giro + 90) % 360; processar(); };

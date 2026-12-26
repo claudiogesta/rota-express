@@ -1,5 +1,5 @@
 // Permite abrir o app sem internet. Endereços e mapas não são guardados aqui.
-const CACHE = 'rota-express-v2';
+const CACHE = 'rota-express-v3';
 const APP = ['./', 'index.html', 'style.css', 'app.js', 'db.js', 'parser.js', 'ocr.js', 'rota.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 const BIBLIOTECAS = ['https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js', 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css'];
 

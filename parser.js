@@ -60,6 +60,12 @@ export function extrair(texto, codigoBarras = '') {
     || junto.match(/(?<![\d-])(\d{5}-\d{3})(?![\d-])/);
   if (cep) d.cep = cep[1].replace(/\D/g, '').replace(/(\d{5})(\d{3})/, '$1-$2');
 
+  // Etiqueta J&T: "Cidade, SP, 00000000", sem a palavra CEP. Vale mesmo se o resto saiu ruim.
+  const fimEndereco = junto.match(new RegExp(`\\b(${UFS})\\b[\\s,.;|]{1,4}(\\d{5})-?\\s?(\\d{3})`));
+  if (fimEndereco) { d.uf = fimEndereco[1]; d.cep ||= `${fimEndereco[2]}-${fimEndereco[3]}`; }
+  const antesCidade = junto.match(new RegExp(`(?<!\\d)(\\d{1,5})\\s*[,.]\\s*(${CIDADES.join('|')})`, 'i'));
+  if (antesCidade) d.numero = antesCidade[1];
+
   let logradouro = titulo(/\b(ENDERECO|LOGRADOURO)\b/);
   const iRua = linhas.findIndex(l => RUA.test(semAcento(l)));
   if (!logradouro && iRua >= 0) logradouro = linhas[iRua];
